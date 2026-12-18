@@ -93,7 +93,7 @@ class Notifications(commands.Cog, name="Уведомления"):
         except discord.Forbidden:
             await interaction.followup.send(
                 "У Scyth нет прав на отправку сообщений в выбранный канал. "
-                "Проверьте разрешения «Отправлять сообщения» и «Встраивать ссылки».",
+                "Проверьте разрешение «Отправлять сообщения» и доступ Scyth к выбранному каналу.",
                 ephemeral=True,
             )
             return
