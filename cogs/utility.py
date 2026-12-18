@@ -69,7 +69,8 @@ def build_member_simple_log_view(member: discord.Member, joined: bool) -> discor
         f"# {event_title}\n\n"
         f"**Участник:** {member.display_name} | {member.mention}\n"
         f"**ID:** `{member.id}`\n"
-        f"**Аккаунт создан:** {account_created}"
+        f"**Время события:** {discord.utils.format_dt(datetime.now(timezone.utc), 'F')}\n"
+        f"**Учётная запись создана:** {account_created}"
     )
     if joined and member.joined_at is not None:
         text += f"\n**Присоединение:** {discord.utils.format_dt(member.joined_at, 'F')}"
@@ -92,7 +93,7 @@ def build_join_log_view(
         f"**Пригласивший:** {inviter_name} | {inviter_mention}\n"
         f"**Код приглашения:** `{invite_code}`\n"
         f"**Использований приглашения:** {num_invites}\n"
-        f"**Аккаунт создан:** {created_at}"
+        f"**Учётная запись создана:** {created_at}"
     )
     account_age = (datetime.now(timezone.utc) - member.created_at).days
     if account_age < SUSPICIOUS_ACCOUNT_DAYS:
