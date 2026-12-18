@@ -27,6 +27,7 @@ class ExtensionRegistrationTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("ping", command_names)
             self.assertIn("stats", command_names)
             self.assertIn("cleanup", command_names)
+            self.assertIn("notify", command_names)
             self.assertIn("remind", command_names)
         finally:
             for cog_name in list(bot.cogs):

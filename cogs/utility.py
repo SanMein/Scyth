@@ -24,33 +24,25 @@ from utils.time_utils import humanize_age
 
 logger = logging.getLogger("scyth.utility")
 
-WELCOME_TEXT = (
-    "# Частная Военная Компания «Military Special Forces – 043»\n\n"
-    "Настоящим уведомляем: Вы идентифицированы системой Discord-сервера "
-    "ЧВК «MSF-043» как **Незарегистрированный** участник. Доступ к основным "
-    "каналам сервера для данной категории лиц ограничен.\n\n"
-    "## Порядок регистрации в состав ЧВК «MSF-043»\n"
-    "**1.** Ознакомьтесь с Регламентом ЧВК «MSF-043», являющимся основным "
-    "сводом правил поведения и взаимодействия на сервере.\n"
-    "> → <#1349365797515956229>\n\n"
-    "**2.** Перейдите в канал тикет-системы и создайте тикет категории "
-    "**«📝・Регистрация»**.\n"
-    "> → <#1349365797658824716>\n\n"
-    "**3.** Заполните регистрационную форму в строгом соответствии с "
-    "инструкцией, размещённой в тикете. Отклонение от инструкции не "
-    "допускается.\n\n"
-    "**4.** Ожидайте решения уполномоченного лица. Повторная подача "
-    "заявления без указания причин не предусмотрена.\n\n"
-    "По завершении процедуры регистрации Вам будут присвоены роли, "
-    "предоставляющие доступ к каналам сервера в объёме, соответствующем "
-    "Вашему статусу.\n\n"
-    "В случае возникновения технических или процедурных сложностей "
-    "незамедлительно обратитесь к Операционным Директорам: "
-    "<@1086319338371428372>, <@1496480145287151716>.\n\n"
-    "*Нарушение установленного порядка регистрации либо игнорирование "
-    "настоящих указаний влечёт блокировку доступа к серверу или отклонение "
-    "регистрационной заявки.*"
-)
+def build_welcome_text(member: discord.Member) -> str:
+    return (
+        "# Регистрация на сервере ЧВК «MSF-043»\n\n"
+        f"Здравствуйте, **{member.display_name}**. Вы присоединились к Discord-серверу "
+        "ЧВК «Military Special Forces — 043». До завершения регистрации доступ "
+        "к основным каналам ограничен.\n\n"
+        "## Порядок регистрации\n"
+        "**1.** Ознакомьтесь с документом «Регламент ЧВК „MSF-043“».\n"
+        "> <#1349365797515956229>\n\n"
+        "**2.** Создайте тикет категории «Регистрация».\n"
+        "> <#1349365797658824716>\n\n"
+        "**3.** Заполните регистрационную форму по инструкции, размещённой в тикете.\n\n"
+        "**4.** Дождитесь решения уполномоченного сотрудника. Повторную заявку "
+        "подавайте только после устранения причин отказа или по запросу администрации.\n\n"
+        "После одобрения заявки вам назначат роли, соответствующие вашему статусу. "
+        "Они откроют доступ к предусмотренным для вас каналам.\n\n"
+        "По вопросам регистрации обратитесь к Операционным директорам: "
+        "<@1086319338371428372>, <@1496480145287151716>."
+    )
 
 
 def build_layout(text: str, thumbnail: str, accent_color: int) -> discord.ui.LayoutView:
@@ -65,17 +57,22 @@ def build_layout(text: str, thumbnail: str, accent_color: int) -> discord.ui.Lay
     return view
 
 
-def build_welcome_view() -> discord.ui.LayoutView:
-    return build_layout(WELCOME_TEXT, WELCOME_THUMB_URL, WELCOME_ACCENT_COLOR)
+def build_welcome_view(member: discord.Member) -> discord.ui.LayoutView:
+    return build_layout(build_welcome_text(member), WELCOME_THUMB_URL, WELCOME_ACCENT_COLOR)
 
 
 def build_member_simple_log_view(member: discord.Member, joined: bool) -> discord.ui.LayoutView:
-    if joined:
-        text = f"{member.display_name} | {member.mention} присоединился к серверу."
-        thumbnail = MEMBER_JOIN_THUMB_URL
-    else:
-        text = f"{member.display_name} | {member.mention} покинул сервер."
-        thumbnail = MEMBER_LEAVE_THUMB_URL
+    event_title = "Участник присоединился к серверу" if joined else "Участник покинул сервер"
+    thumbnail = MEMBER_JOIN_THUMB_URL if joined else MEMBER_LEAVE_THUMB_URL
+    account_created = discord.utils.format_dt(member.created_at, "F")
+    text = (
+        f"# {event_title}\n\n"
+        f"**Участник:** {member.display_name} | {member.mention}\n"
+        f"**ID:** `{member.id}`\n"
+        f"**Аккаунт создан:** {account_created}"
+    )
+    if joined and member.joined_at is not None:
+        text += f"\n**Присоединение:** {discord.utils.format_dt(member.joined_at, 'F')}"
     return build_layout(text, thumbnail, JOIN_LOG_ACCENT_COLOR)
 
 
@@ -85,18 +82,24 @@ def build_join_log_view(
     invite_code: str,
     num_invites: int,
 ) -> discord.ui.LayoutView:
-    inviter_name = inviter.display_name if inviter is not None else "Неизвестно"
+    inviter_name = inviter.display_name if inviter is not None else "Не установлен"
     inviter_mention = inviter.mention if inviter is not None else "—"
-    created_at = discord.utils.format_dt(member.created_at, "d")
+    created_at = discord.utils.format_dt(member.created_at, "F")
     text = (
-        f"> - {inviter_name} | {inviter_mention} пригласил на сервер "
-        f"{member.display_name} | {member.mention} с помощью инвайта `{invite_code}`.\n\n"
-        f"> - Аккаунт {member.display_name} | {member.mention} был создан {created_at}.\n\n"
-        f"> - У {member.display_name} {num_invites} инвайтов."
+        "# Сведения о вступлении участника\n\n"
+        f"**Участник:** {member.display_name} | {member.mention}\n"
+        f"**ID:** `{member.id}`\n"
+        f"**Пригласивший:** {inviter_name} | {inviter_mention}\n"
+        f"**Код приглашения:** `{invite_code}`\n"
+        f"**Использований приглашения:** {num_invites}\n"
+        f"**Аккаунт создан:** {created_at}"
     )
     account_age = (datetime.now(timezone.utc) - member.created_at).days
     if account_age < SUSPICIOUS_ACCOUNT_DAYS:
-        text += f"\n\n> - ⚠ Подозрительный аккаунт был создан {humanize_age(member.created_at)} назад"
+        text += (
+            f"\n\n**Проверка возраста аккаунта:** создан {humanize_age(member.created_at)} назад. "
+            f"Порог проверки — {SUSPICIOUS_ACCOUNT_DAYS} дней."
+        )
     return build_layout(text, JOIN_LOG_THUMB_URL, JOIN_LOG_ACCENT_COLOR)
 
 
@@ -174,8 +177,13 @@ class Utility(commands.Cog, name="Утилиты"):
         if invite.guild is not None:
             self._invite_cache.get(invite.guild.id, {}).pop(invite.code, None)
 
-    async def _send_simple_member_log(self, member: discord.Member, joined: bool) -> None:
-        for channel_id in (JOIN_LOG_CHANNEL_ID, AUDIT_LOG_CHANNEL_ID):
+    async def _send_simple_member_log(
+        self,
+        member: discord.Member,
+        joined: bool,
+        channel_ids: tuple[int, ...] = (JOIN_LOG_CHANNEL_ID, AUDIT_LOG_CHANNEL_ID),
+    ) -> None:
+        for channel_id in channel_ids:
             channel = self.bot.get_channel(channel_id)
             if not isinstance(channel, discord.TextChannel):
                 logger.warning("Канал %s не найден — member-лог пропущен.", channel_id)
@@ -214,7 +222,7 @@ class Utility(commands.Cog, name="Утилиты"):
         except (discord.Forbidden, discord.HTTPException):
             logger.exception("Не удалось изменить ник участника %s", member.id)
 
-        await self._send_simple_member_log(member, joined=True)
+        await self._send_simple_member_log(member, joined=True, channel_ids=(AUDIT_LOG_CHANNEL_ID,))
 
         invite_count = await self._count_user_invites(member.guild, inviter.id) if inviter is not None else 0
         join_channel = self.bot.get_channel(JOIN_LOG_CHANNEL_ID)
@@ -228,7 +236,7 @@ class Utility(commands.Cog, name="Утилиты"):
                 logger.exception("Ошибка детального join-лога для участника %s", member.id)
 
         try:
-            await member.send(view=build_welcome_view())
+            await member.send(view=build_welcome_view(member), allowed_mentions=discord.AllowedMentions.none())
         except discord.Forbidden:
             logger.info("ЛС участника %s закрыты — приветствие не отправлено.", member.id)
         except discord.HTTPException:

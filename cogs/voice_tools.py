@@ -9,14 +9,15 @@ from bot import logger
 from config import (
     GUILD_ID,
     JOIN_LOG_ACCENT_COLOR,
-    MSK_OFFSET_HOURS,
+    VOICE_CLEANUP_UTC_OFFSET_HOURS,
     VOICE_CLEANUP_EXCLUDED_IDS,
     VOICE_MEDIA_EXCLUDED_IDS,
     VOICE_MEDIA_FORWARD_CHANNEL_ID,
 )
 from utils.containers import build_container
 
-MSK = timezone(timedelta(hours=MSK_OFFSET_HOURS))
+CLEANUP_TIMEZONE = timezone(timedelta(hours=VOICE_CLEANUP_UTC_OFFSET_HOURS))
+VOICE_CLEANUP_TIME = clock_time(hour=0, minute=0, tzinfo=CLEANUP_TIMEZONE)
 
 MEDIA_EXTENSIONS = {
     ".png",
@@ -46,7 +47,7 @@ class VoiceTools(commands.Cog, name="Голосовые"):
     def cog_unload(self) -> None:
         self.auto_clear_voice.cancel()
 
-    @tasks.loop(time=clock_time(hour=6, minute=0, tzinfo=MSK))
+    @tasks.loop(time=VOICE_CLEANUP_TIME)
     async def auto_clear_voice(self) -> None:
         guild = self.bot.get_guild(GUILD_ID)
         if guild is None:
@@ -55,13 +56,18 @@ class VoiceTools(commands.Cog, name="Голосовые"):
 
         moved_total = 0
         channels_touched = 0
-        for voice_channel in guild.voice_channels:
+        voice_channels = [
+            channel
+            for channel in guild.channels
+            if isinstance(channel, (discord.VoiceChannel, discord.StageChannel))
+        ]
+        for voice_channel in voice_channels:
             if voice_channel.id in VOICE_CLEANUP_EXCLUDED_IDS or not voice_channel.members:
                 continue
             channels_touched += 1
             for member in list(voice_channel.members):
                 try:
-                    await member.move_to(None, reason="Плановая очистка голосовых каналов (6:00 МСК)")
+                    await member.move_to(None, reason=f"Плановая очистка голосовых каналов (00:00 UTC{VOICE_CLEANUP_UTC_OFFSET_HOURS:+03d}:00)")
                     moved_total += 1
                 except discord.Forbidden:
                     logger.warning("Нет прав переместить %s из %s", member, voice_channel.name)

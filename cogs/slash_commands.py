@@ -181,8 +181,11 @@ class SlashCommands(commands.Cog, name="Слэш-команды"):
         amount: app_commands.Range[int, 1, 1000],
     ) -> None:
         channel = interaction.channel
-        if not isinstance(channel, (discord.TextChannel, discord.Thread)):
-            await interaction.response.send_message("Команда доступна только в текстовом канале.", ephemeral=True)
+        if not isinstance(channel, discord.abc.Messageable):
+            await interaction.response.send_message(
+                "В выбранном канале отсутствует текстовый чат.",
+                ephemeral=True,
+            )
             return
 
         await interaction.response.defer(ephemeral=True)

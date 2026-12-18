@@ -63,7 +63,7 @@ MEMBER_JOIN_THUMB_URL = os.getenv("MEMBER_JOIN_THUMB_URL", "https://i.imgur.com/
 MEMBER_LEAVE_THUMB_URL = os.getenv("MEMBER_LEAVE_THUMB_URL", "https://i.imgur.com/wuRa2NQ.png")
 
 SUSPICIOUS_ACCOUNT_DAYS = env_int("SUSPICIOUS_ACCOUNT_DAYS", 90)
-MSK_OFFSET_HOURS = env_int("MSK_OFFSET_HOURS", 3)
+VOICE_CLEANUP_UTC_OFFSET_HOURS = env_int("VOICE_CLEANUP_UTC_OFFSET_HOURS", 5)
 
 DATA_DIR = Path(os.getenv("DATA_DIR", "data")).expanduser()
 REMINDERS_FILE = DATA_DIR / "reminders.json"
@@ -106,6 +106,7 @@ INITIAL_COGS = (
     "cogs.utility",
     "cogs.voice_tools",
     "cogs.slash_commands",
+    "cogs.notifications",
     "cogs.mention_react",
     "cogs.ai",
     "cogs.docs",
