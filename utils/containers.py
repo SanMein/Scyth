@@ -1,7 +1,24 @@
-# utils/containers.py — билдеры Components V2
+from __future__ import annotations
+
 import discord
 
 from config import FOOTER_ICON
+
+
+def _split_display_text(text: str, limit: int = 4000) -> list[str]:
+    parts: list[str] = []
+    remaining = text.strip() or "\u200b"
+    while len(remaining) > limit:
+        split_at = remaining.rfind("\n", 0, limit)
+        if split_at < limit // 2:
+            split_at = remaining.rfind(" ", 0, limit)
+        if split_at < limit // 2:
+            split_at = limit
+        parts.append(remaining[:split_at].rstrip())
+        remaining = remaining[split_at:].lstrip()
+    if remaining:
+        parts.append(remaining)
+    return parts
 
 
 def build_container(
@@ -10,24 +27,16 @@ def build_container(
     accent_color: int = 0x9B59B6,
     extra_items: list | None = None,
 ) -> discord.ui.LayoutView:
-    """
-    Собирает LayoutView с одним Section (TextDisplay + Thumbnail)
-    и опциональными доп. элементами.
-
-    ВАЖНО: LayoutView одноразовый. Для каждой отправки создавай новый экземпляр.
-    ВАЖНО: Section требует обязательный accessory. Если thumb_url не задан —
-           используется FOOTER_ICON по умолчанию.
-    """
     view = discord.ui.LayoutView(timeout=None)
     container = discord.ui.Container(accent_color=discord.Colour(accent_color))
+    thumbnail_url = thumb_url or FOOTER_ICON
 
-    # Section требует accessory — если URL не задан, берём дефолтный
-    section = discord.ui.Section(
-        discord.ui.TextDisplay(text),
-        accessory=discord.ui.Thumbnail(thumb_url or FOOTER_ICON),
-    )
-
-    container.add_item(section)
+    for part in _split_display_text(text):
+        section = discord.ui.Section(
+            discord.ui.TextDisplay(part),
+            accessory=discord.ui.Thumbnail(thumbnail_url),
+        )
+        container.add_item(section)
 
     if extra_items:
         for item in extra_items:
