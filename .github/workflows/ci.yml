@@ -26,4 +26,5 @@ jobs:
       - name: Run tests
         run: python -m unittest discover -s tests -v
       - name: Validate imports
-        run: python -c "import bot, main; print('Scyth import: OK')"
+        run: |
+          python -c 'import bot, main; print("Scyth import OK")'
