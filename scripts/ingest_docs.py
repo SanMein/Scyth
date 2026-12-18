@@ -5,18 +5,23 @@ import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
-
-from utils import rag
-from utils.storage import prepare_data_directory
-
 DOCS_DIR = PROJECT_ROOT / "docs"
 SUPPORTED_EXTENSIONS = {".txt", ".md"}
 
 
+def load_project_modules():
+    if str(PROJECT_ROOT) not in sys.path:
+        sys.path.insert(0, str(PROJECT_ROOT))
+    from utils import rag
+    from utils.storage import prepare_data_directory
+
+    return rag, prepare_data_directory
+
+
 async def main() -> None:
+    rag, prepare_data_directory = load_project_modules()
     prepare_data_directory()
+
     if not DOCS_DIR.exists():
         print(f"Папка {DOCS_DIR} не найдена.")
         return
