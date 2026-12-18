@@ -1,28 +1,25 @@
-# utils/time_utils.py — работа со временем
-from datetime import datetime, timezone, timedelta
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
 
 
 def parse_duration(duration_str: str) -> timedelta:
-    """
-    Разбирает строку вида '30s', '5m', '2h', '1d', '1w', '1y' в timedelta.
-    Бросает ValueError при неверном формате.
-    """
     if not duration_str:
         raise ValueError("Пустая строка длительности")
 
-    s = duration_str.strip().lower()
-    if len(s) < 2 or not s[-1].isalpha() or not s[:-1].isdigit():
+    value_text = duration_str.strip().lower()
+    if len(value_text) < 2 or not value_text[-1].isalpha() or not value_text[:-1].isdigit():
         raise ValueError(f"Неверный формат: {duration_str}")
 
-    value = int(s[:-1])
-    unit = s[-1]
+    value = int(value_text[:-1])
+    unit = value_text[-1]
     units = {
-        's': timedelta(seconds=value),
-        'm': timedelta(minutes=value),
-        'h': timedelta(hours=value),
-        'd': timedelta(days=value),
-        'w': timedelta(weeks=value),
-        'y': timedelta(days=value * 365),
+        "s": timedelta(seconds=value),
+        "m": timedelta(minutes=value),
+        "h": timedelta(hours=value),
+        "d": timedelta(days=value),
+        "w": timedelta(weeks=value),
+        "y": timedelta(days=value * 365),
     }
     if unit not in units:
         raise ValueError(f"Неизвестная единица: {unit}")
@@ -30,9 +27,9 @@ def parse_duration(duration_str: str) -> timedelta:
 
 
 def humanize_age(created_at: datetime) -> str:
-    """Возвращает '5 дн.' / '7 мес.' / '2 г.' для указанного момента создания."""
-    now = datetime.now(timezone.utc)
-    days = (now - created_at).days
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=timezone.utc)
+    days = (datetime.now(timezone.utc) - created_at.astimezone(timezone.utc)).days
     if days < 30:
         return f"{days} дн."
     if days < 365:
@@ -41,7 +38,6 @@ def humanize_age(created_at: datetime) -> str:
 
 
 def format_delta(delta: timedelta) -> str:
-    """Форматирует timedelta в человекочитаемую строку."""
     total = int(delta.total_seconds())
     if total < 0:
         return "0 сек."
@@ -55,33 +51,21 @@ def format_delta(delta: timedelta) -> str:
 
 
 def parse_remind_time(value: str) -> tuple[timedelta | None, str | None]:
-    """
-    Разбирает строку времени для напоминания.
-    Возвращает (timedelta, None) или (None, error_message).
-
-    Поддерживает:
-    - '30s', '5m', '2h', '1d', '1w', '1y' — относительное время
-    - Unix timestamp (10+ цифр) — абсолютное время
-    """
-    s = value.strip().lower()
-
-    # Unix timestamp
-    if s.isdigit() and len(s) >= 10:
+    normalized = value.strip().lower()
+    if normalized.isdigit() and len(normalized) >= 10:
         try:
-            ts = int(s)
-            target = datetime.fromtimestamp(ts, tz=timezone.utc)
+            target = datetime.fromtimestamp(int(normalized), tz=timezone.utc)
             delta = target - datetime.now(timezone.utc)
             if delta.total_seconds() <= 0:
                 return None, "❌ Указанное время уже прошло."
             return delta, None
-        except (ValueError, OSError):
+        except (ValueError, OSError, OverflowError):
             return None, "❌ Неверный timestamp."
 
-    # Относительный формат
-    if len(s) >= 2 and s[-1].isalpha() and s[:-1].isdigit():
+    if len(normalized) >= 2 and normalized[-1].isalpha() and normalized[:-1].isdigit():
         try:
-            return parse_duration(s), None
+            return parse_duration(normalized), None
         except ValueError:
             pass
 
-    return None, "❌ Неверный формат. Пример: `30s`, `5m`, `2h`, `1d`, `1w` или unix timestamp."
+    return None, "❌ Неверный формат. Пример: 30s, 5m, 2h, 1d, 1w или unix timestamp."

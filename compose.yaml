@@ -1,0 +1,14 @@
+services:
+  scyth:
+    build: .
+    container_name: scyth
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /app/data
+    volumes:
+      - scyth_data:/app/data
+
+volumes:
+  scyth_data:

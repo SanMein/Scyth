@@ -1,28 +1,28 @@
-# cogs/utility.py — приветствие, join/leave-логи и трекинг инвайтов
+from __future__ import annotations
+
+import asyncio
+import logging
 from datetime import datetime, timezone
 
 import discord
 from discord.ext import commands
 
-from bot import bot, logger
 from config import (
-    GUILD_ID,
-    JOIN_LOG_CHANNEL_ID,
     AUDIT_LOG_CHANNEL_ID,
-    ON_JOIN_ROLE_IDS,
-    WELCOME_THUMB_URL,
-    WELCOME_ACCENT_COLOR,
-    JOIN_LOG_THUMB_URL,
+    GUILD_ID,
     JOIN_LOG_ACCENT_COLOR,
+    JOIN_LOG_CHANNEL_ID,
+    JOIN_LOG_THUMB_URL,
     MEMBER_JOIN_THUMB_URL,
     MEMBER_LEAVE_THUMB_URL,
+    ON_JOIN_ROLE_IDS,
     SUSPICIOUS_ACCOUNT_DAYS,
+    WELCOME_ACCENT_COLOR,
+    WELCOME_THUMB_URL,
 )
+from utils.time_utils import humanize_age
 
-
-# ============================================================
-# ПРИВЕТСТВЕННОЕ ЛС (Components V2)
-# ============================================================
+logger = logging.getLogger("scyth.utility")
 
 WELCOME_TEXT = (
     "# Частная Военная Компания «Military Special Forces – 043»\n\n"
@@ -40,7 +40,7 @@ WELCOME_TEXT = (
     "инструкцией, размещённой в тикете. Отклонение от инструкции не "
     "допускается.\n\n"
     "**4.** Ожидайте решения уполномоченного лица. Повторная подача "
-    "заявления без указания причин не предусмотрены.\n\n"
+    "заявления без указания причин не предусмотрена.\n\n"
     "По завершении процедуры регистрации Вам будут присвоены роли, "
     "предоставляющие доступ к каналам сервера в объёме, соответствующем "
     "Вашему статусу.\n\n"
@@ -53,64 +53,30 @@ WELCOME_TEXT = (
 )
 
 
-def build_welcome_view() -> discord.ui.LayoutView:
-    """Components V2 LayoutView для приветственного ЛС."""
+def build_layout(text: str, thumbnail: str, accent_color: int) -> discord.ui.LayoutView:
     view = discord.ui.LayoutView(timeout=None)
-    container = discord.ui.Container(
-        accent_color=discord.Colour(WELCOME_ACCENT_COLOR),
-    )
-    section = discord.ui.Section(
-        discord.ui.TextDisplay(WELCOME_TEXT),
-        accessory=discord.ui.Thumbnail(WELCOME_THUMB_URL),
-    )
-    container.add_item(section)
-    view.add_item(container)
-    return view
-
-
-# ============================================================
-# ПРОСТОЙ JOIN/LEAVE-ЛОГ (Components V2)
-# ============================================================
-
-def build_member_simple_log_view(member: discord.Member, joined: bool) -> discord.ui.LayoutView:
-    """
-    Простой лог присоединения/ухода.
-    joined=True  → «присоединился к серверу» + StYKfRf
-    joined=False → «покинул сервер»         + wuRa2NQ
-    """
-    if joined:
-        text = f"{member.display_name} | {member.mention} присоединился к серверу."
-        thumb = MEMBER_JOIN_THUMB_URL
-    else:
-        text = f"{member.display_name} | {member.mention} покинул сервер."
-        thumb = MEMBER_LEAVE_THUMB_URL
-
-    view = discord.ui.LayoutView(timeout=None)
-    container = discord.ui.Container(
-        accent_color=discord.Colour(JOIN_LOG_ACCENT_COLOR),
-    )
+    container = discord.ui.Container(accent_color=discord.Colour(accent_color))
     section = discord.ui.Section(
         discord.ui.TextDisplay(text),
-        accessory=discord.ui.Thumbnail(thumb),
+        accessory=discord.ui.Thumbnail(thumbnail),
     )
     container.add_item(section)
     view.add_item(container)
     return view
 
 
-# ============================================================
-# ДЕТАЛЬНЫЙ JOIN-ЛОГ (с пригласившим)
-# ============================================================
+def build_welcome_view() -> discord.ui.LayoutView:
+    return build_layout(WELCOME_TEXT, WELCOME_THUMB_URL, WELCOME_ACCENT_COLOR)
 
-def _humanize_age(created_at: datetime) -> str:
-    """Возвращает '5 дн.' / '7 мес.' / '2 г.' для указанного момента создания."""
-    now = datetime.now(timezone.utc)
-    days = (now - created_at).days
-    if days < 30:
-        return f"{days} дн."
-    if days < 365:
-        return f"{days // 30} мес."
-    return f"{days // 365} г."
+
+def build_member_simple_log_view(member: discord.Member, joined: bool) -> discord.ui.LayoutView:
+    if joined:
+        text = f"{member.display_name} | {member.mention} присоединился к серверу."
+        thumbnail = MEMBER_JOIN_THUMB_URL
+    else:
+        text = f"{member.display_name} | {member.mention} покинул сервер."
+        thumbnail = MEMBER_LEAVE_THUMB_URL
+    return build_layout(text, thumbnail, JOIN_LOG_ACCENT_COLOR)
 
 
 def build_join_log_view(
@@ -119,210 +85,161 @@ def build_join_log_view(
     invite_code: str,
     num_invites: int,
 ) -> discord.ui.LayoutView:
-    """Components V2 LayoutView с деталями присоединения."""
-
-    if inviter is not None:
-        inviter_full = inviter.display_name
-        inviter_mention = inviter.mention
-    else:
-        inviter_full = "Неизвестно"
-        inviter_mention = "—"
-
-    member_full = member.display_name
-    member_mention = member.mention
-    created_str = discord.utils.format_dt(member.created_at, 'd')
-
+    inviter_name = inviter.display_name if inviter is not None else "Неизвестно"
+    inviter_mention = inviter.mention if inviter is not None else "—"
+    created_at = discord.utils.format_dt(member.created_at, "d")
     text = (
-        f"> - {inviter_full} | {inviter_mention} пригласил на сервер "
-        f"{member_full} | {member_mention} с помощью инвайта `{invite_code}`.\n\n"
-        f"> - Аккаунт {member_full} | {member_mention} был создан {created_str}.\n\n"
-        f"> - У {member_full} {num_invites} инвайтов."
+        f"> - {inviter_name} | {inviter_mention} пригласил на сервер "
+        f"{member.display_name} | {member.mention} с помощью инвайта `{invite_code}`.\n\n"
+        f"> - Аккаунт {member.display_name} | {member.mention} был создан {created_at}.\n\n"
+        f"> - У {member.display_name} {num_invites} инвайтов."
     )
+    account_age = (datetime.now(timezone.utc) - member.created_at).days
+    if account_age < SUSPICIOUS_ACCOUNT_DAYS:
+        text += f"\n\n> - ⚠ Подозрительный аккаунт был создан {humanize_age(member.created_at)} назад"
+    return build_layout(text, JOIN_LOG_THUMB_URL, JOIN_LOG_ACCENT_COLOR)
 
-    age_days = (datetime.now(timezone.utc) - member.created_at).days
-    if age_days < SUSPICIOUS_ACCOUNT_DAYS:
-        text += (
-            f"\n\n> - ⚠ Подозрительный аккаунт был создан "
-            f"{_humanize_age(member.created_at)} назад"
-        )
-
-    view = discord.ui.LayoutView(timeout=None)
-    container = discord.ui.Container(
-        accent_color=discord.Colour(JOIN_LOG_ACCENT_COLOR),
-    )
-    section = discord.ui.Section(
-        discord.ui.TextDisplay(text),
-        accessory=discord.ui.Thumbnail(JOIN_LOG_THUMB_URL),
-    )
-    container.add_item(section)
-    view.add_item(container)
-    return view
-
-
-# ============================================================
-# COG
-# ============================================================
 
 class Utility(commands.Cog, name="Утилиты"):
-    """Приветствие, логи входов/выходов и трекинг инвайтов."""
-
     def __init__(self, bot: commands.Bot):
         self.bot = bot
-        # guild_id -> {invite_code: discord.Invite}
         self._invite_cache: dict[int, dict[str, discord.Invite]] = {}
+        self._invite_lock = asyncio.Lock()
 
-    # ---------- Инвайт-кеш ----------
-
-    async def _refresh_invites(self, guild: discord.Guild):
+    async def _refresh_invites(self, guild: discord.Guild) -> None:
         try:
             invites = await guild.invites()
         except discord.Forbidden:
-            logger.warning(f"Нет прав на просмотр инвайтов сервера {guild.id}")
+            logger.warning("Нет прав на просмотр инвайтов сервера %s", guild.id)
             return
-        except Exception as e:
-            logger.exception(f"Ошибка получения инвайтов: {e}")
+        except discord.HTTPException:
+            logger.exception("Ошибка получения инвайтов сервера %s", guild.id)
             return
-
-        self._invite_cache[guild.id] = {inv.code: inv for inv in invites}
+        self._invite_cache[guild.id] = {invite.code: invite for invite in invites}
 
     async def _find_used_invite(self, member: discord.Member) -> discord.Invite | None:
-        """Сравнивает текущие инвайты с кешем, возвращает использованный."""
         guild = member.guild
-        old = self._invite_cache.get(guild.id, {})
+        async with self._invite_lock:
+            previous = self._invite_cache.get(guild.id, {})
+            try:
+                current = await guild.invites()
+            except discord.Forbidden:
+                logger.warning("Нет прав определить использованный инвайт на сервере %s", guild.id)
+                return None
+            except discord.HTTPException:
+                logger.exception("Не удалось получить инвайты сервера %s", guild.id)
+                return None
 
-        try:
-            current_list = await guild.invites()
-        except discord.Forbidden:
-            return None
+            used: discord.Invite | None = None
+            for invite in current:
+                old_invite = previous.get(invite.code)
+                if old_invite is None:
+                    if (invite.uses or 0) >= 1 and used is None:
+                        used = invite
+                    continue
+                if (invite.uses or 0) > (old_invite.uses or 0):
+                    used = invite
+                    break
 
-        used: discord.Invite | None = None
-        for inv in current_list:
-            old_inv = old.get(inv.code)
-            if old_inv is None:
-                if (inv.uses or 0) >= 1 and used is None:
-                    used = inv
-                continue
-            if (inv.uses or 0) > (old_inv.uses or 0):
-                used = inv
-                break
-
-        self._invite_cache[guild.id] = {inv.code: inv for inv in current_list}
-        return used
+            self._invite_cache[guild.id] = {invite.code: invite for invite in current}
+            return used
 
     async def _count_user_invites(self, guild: discord.Guild, user_id: int) -> int:
-        """Сумма использований всех инвайтов, созданных пользователем."""
         try:
             invites = await guild.invites()
         except discord.Forbidden:
             return 0
+        except discord.HTTPException:
+            logger.exception("Не удалось подсчитать инвайты пользователя %s", user_id)
+            return 0
         return sum(
-            (inv.uses or 0) for inv in invites
-            if inv.inviter and inv.inviter.id == user_id
+            (invite.uses or 0)
+            for invite in invites
+            if invite.inviter is not None and invite.inviter.id == user_id
         )
 
-    # ---------- Слушатели инвайтов ----------
-
     @commands.Cog.listener()
-    async def on_ready(self):
+    async def on_ready(self) -> None:
         for guild in self.bot.guilds:
             await self._refresh_invites(guild)
         logger.info("Кеш инвайтов инициализирован.")
 
     @commands.Cog.listener()
-    async def on_invite_create(self, invite: discord.Invite):
-        if invite.guild is None:
-            return
-        self._invite_cache.setdefault(invite.guild.id, {})[invite.code] = invite
+    async def on_invite_create(self, invite: discord.Invite) -> None:
+        if invite.guild is not None:
+            self._invite_cache.setdefault(invite.guild.id, {})[invite.code] = invite
 
     @commands.Cog.listener()
-    async def on_invite_delete(self, invite: discord.Invite):
-        if invite.guild is None:
-            return
-        self._invite_cache.get(invite.guild.id, {}).pop(invite.code, None)
+    async def on_invite_delete(self, invite: discord.Invite) -> None:
+        if invite.guild is not None:
+            self._invite_cache.get(invite.guild.id, {}).pop(invite.code, None)
 
-    # ---------- Общий помощник отправки простого лога в 2 канала ----------
-
-    async def _send_simple_member_log(self, member: discord.Member, joined: bool):
-        """Отправляет простое уведомление о входе/выходе в оба канала."""
-        for ch_id in (JOIN_LOG_CHANNEL_ID, AUDIT_LOG_CHANNEL_ID):
-            ch = bot.get_channel(ch_id)
-            if not ch:
-                logger.warning(f"Канал {ch_id} не найден — пропускаю member-лог.")
+    async def _send_simple_member_log(self, member: discord.Member, joined: bool) -> None:
+        for channel_id in (JOIN_LOG_CHANNEL_ID, AUDIT_LOG_CHANNEL_ID):
+            channel = self.bot.get_channel(channel_id)
+            if not isinstance(channel, discord.TextChannel):
+                logger.warning("Канал %s не найден — member-лог пропущен.", channel_id)
                 continue
             try:
-                view = build_member_simple_log_view(member, joined)
-                await ch.send(view=view)
-            except Exception as e:
-                logger.exception(f"Ошибка отправки member-лога в {ch_id}: {e}")
-
-    # ---------- Присоединение ----------
+                await channel.send(
+                    view=build_member_simple_log_view(member, joined),
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+            except discord.HTTPException:
+                logger.exception("Ошибка отправки member-лога в канал %s", channel_id)
 
     @commands.Cog.listener()
-    async def on_member_join(self, member: discord.Member):
+    async def on_member_join(self, member: discord.Member) -> None:
         if member.guild.id != GUILD_ID:
             return
 
-        # --- 1. Поиск пригласившего ДО выдачи ролей ---
         used_invite = await self._find_used_invite(member)
-        inviter = used_invite.inviter if used_invite else None
-        invite_code = used_invite.code if used_invite else "—"
+        inviter = used_invite.inviter if used_invite is not None else None
+        invite_code = used_invite.code if used_invite is not None else "—"
 
-        # --- 2. Выдача ролей ---
-        roles_to_add = []
-        for rid in ON_JOIN_ROLE_IDS:
-            role = member.guild.get_role(rid)
-            if role and role not in member.roles:
-                roles_to_add.append(role)
-
+        roles_to_add = [
+            role
+            for role_id in ON_JOIN_ROLE_IDS
+            if (role := member.guild.get_role(role_id)) is not None and role not in member.roles
+        ]
         if roles_to_add:
             try:
                 await member.add_roles(*roles_to_add, reason="Автовыдача при присоединении")
-                logger.info(f"Роли выданы {member} ({member.id}): {[r.id for r in roles_to_add]}")
-            except (discord.Forbidden, discord.HTTPException) as e:
-                logger.warning(f"Не удалось выдать роли {member}: {e}")
+                logger.info("Роли выданы %s (%s): %s", member, member.id, [role.id for role in roles_to_add])
+            except (discord.Forbidden, discord.HTTPException):
+                logger.exception("Не удалось выдать роли участнику %s", member.id)
 
-        # --- 3. Смена никнейма ---
         try:
             await member.edit(nick="・", reason="Автосмена ника при присоединении")
-        except (discord.Forbidden, discord.HTTPException) as e:
-            logger.warning(f"Не удалось сменить ник {member}: {e}")
+        except (discord.Forbidden, discord.HTTPException):
+            logger.exception("Не удалось изменить ник участника %s", member.id)
 
-        # --- 4. Простой лог «присоединился» в JOIN_LOG и AUDIT_LOG ---
         await self._send_simple_member_log(member, joined=True)
 
-        # --- 5. Детальный join-лог (с пригласившим) → только в JOIN_LOG ---
-        num_invites = 0
-        if inviter is not None:
-            num_invites = await self._count_user_invites(member.guild, inviter.id)
-
-        ch_join = bot.get_channel(JOIN_LOG_CHANNEL_ID)
-        if ch_join:
+        invite_count = await self._count_user_invites(member.guild, inviter.id) if inviter is not None else 0
+        join_channel = self.bot.get_channel(JOIN_LOG_CHANNEL_ID)
+        if isinstance(join_channel, discord.TextChannel):
             try:
-                await ch_join.send(view=build_join_log_view(
-                    inviter=inviter,
-                    member=member,
-                    invite_code=invite_code,
-                    num_invites=num_invites,
-                ))
-            except Exception as e:
-                logger.exception(f"Ошибка детального join-лога: {e}")
+                await join_channel.send(
+                    view=build_join_log_view(inviter, member, invite_code, invite_count),
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+            except discord.HTTPException:
+                logger.exception("Ошибка детального join-лога для участника %s", member.id)
 
-        # --- 6. Приветственное ЛС ---
         try:
             await member.send(view=build_welcome_view())
         except discord.Forbidden:
-            logger.info(f"ЛС {member} закрыты — приветствие не отправлено.")
-        except Exception as e:
-            logger.exception(f"Ошибка приветствия для {member}: {e}")
-
-    # ---------- Уход ----------
+            logger.info("ЛС участника %s закрыты — приветствие не отправлено.", member.id)
+        except discord.HTTPException:
+            logger.exception("Ошибка приветствия для участника %s", member.id)
 
     @commands.Cog.listener()
-    async def on_member_remove(self, member: discord.Member):
+    async def on_member_remove(self, member: discord.Member) -> None:
         if member.guild.id != GUILD_ID:
             return
         await self._send_simple_member_log(member, joined=False)
 
 
-async def setup(bot: commands.Bot):
+async def setup(bot: commands.Bot) -> None:
     await bot.add_cog(Utility(bot))
