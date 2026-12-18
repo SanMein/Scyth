@@ -20,6 +20,7 @@ class Notifications(commands.Cog, name="Уведомления"):
     @app_commands.command(name="notify", description="Опубликовать служебное уведомление")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)
+    @app_commands.rename(channel="канал", message="текст", payload="файл")
     @app_commands.describe(
         channel="Канал, в который будет отправлено уведомление",
         message="Текст обычного уведомления",
