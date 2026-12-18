@@ -32,27 +32,52 @@ def _tokenize(text: str) -> list[str]:
 
 def _chunk(text: str, size: int = 800, overlap: int = 100) -> list[str]:
     """
-    Разбивает текст на чанки по абзацам, а слишком длинные абзацы — по size.
+    Режет текст на чанки. Учитывает, что документы типа «Регламент»
+    часто имеют структуру «N. Текст», где N — номер пункта.
     """
-    chunks = []
-    # Сначала режем по двойным переносам
-    paragraphs = re.split(r"\n\s*\n", text)
+    chunks: list[str] = []
 
-    for p in paragraphs:
-        p = p.strip()
-        if not p:
-            continue
-        if len(p) <= size:
-            chunks.append(p)
+    # 1) Пытаемся резать по границам пунктов: "N." или "N)" в начале строки
+    lines = text.split("\n")
+    current: list[str] = []
+    current_len = 0
+
+    for line in lines:
+        # Определяем, начинается ли новая секция (пункт)
+        is_new_section = bool(re.match(r"^\s*\d+[\.\)]\s+", line)) or bool(
+            re.match(r"^\s*\*\*\d+", line)
+        )
+
+        if is_new_section and current_len >= size:
+            chunks.append("\n".join(current).strip())
+            current = [line]
+            current_len = len(line)
         else:
-            # Режем длинный абзац с перекрытием
+            current.append(line)
+            current_len += len(line) + 1
+
+            if current_len >= size * 2:
+                # Аварийный срез, если пункт гигантский
+                chunks.append("\n".join(current).strip())
+                current = []
+                current_len = 0
+
+    if current:
+        chunks.append("\n".join(current).strip())
+
+    # 2) Слишком длинные чанки режем с перекрытием
+    final: list[str] = []
+    for c in chunks:
+        if len(c) <= size * 2:
+            final.append(c)
+        else:
             start = 0
-            while start < len(p):
+            while start < len(c):
                 end = start + size
-                chunks.append(p[start:end].strip())
+                final.append(c[start:end].strip())
                 start = end - overlap
 
-    return [c for c in chunks if c]
+    return [c for c in final if c]
 
 
 async def add_document(
